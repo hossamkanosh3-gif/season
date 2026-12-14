@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>منصة مراقبة الفصل الذكية — Classroom Acoustic & Motion Monitor</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0e1626;
+      --panel-2: #131f35;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      background: radial-gradient(circle at top right, #12203d 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px;
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header.topbar {
+      background: linear-gradient(135deg, var(--panel) 0%, var(--panel-2) 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand p {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 4px;
+    }
+
+    .wifi-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .wifi-controls input {
+      background: #080d18;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      width: 215px;
+      direction: ltr;
+      text-align: left;
+      outline: none;
+    }
+
+    .wifi-controls input:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease, background 0.2s ease;
+    }
+
+    button:active { transform: scale(0.98); }
+
+    .btn-connect {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #fff;
+    }
+
+    .btn-disconnect {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .conn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      background: rgba(148, 163, 184, 0.12);
+      border: 1px solid var(--border);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+
+    .conn-pill.connected .dot { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+    .conn-pill.waiting .dot { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
+    .conn-pill.error .dot { background: var(--danger); box-shadow: 0 0 10px var(--danger); }
+
+    /* حالة ما قبل الاتصال */
+    .pre-connect-card {
+      background: var(--panel);
+      border: 1px dashed rgba(148, 163, 184, 0.3);
+      border-radius: 16px;
+      padding: 44px 24px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .pre-connect-card h2 {
+      color: var(--text);
+      font-size: 1.15rem;
+      margin-bottom: 8px;
+    }
+
+    /* شبكة لوحة المراقبة بعد الاتصال */
+    #dashboard {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 1050px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25);
+    }
+
+    .card-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .status-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 680px) {
+      .status-strip { grid-template-columns: 1fr; }
+    }
+
+    .kpi {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .kpi .label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .kpi .val {
+      font-size: 1.08rem;
+      font-weight: 700;
+    }
+
+    .leds-box {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .led-item {
+      background: #090f1b;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .led-bulb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #1e293b;
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      transition: all 0.08s ease;
+    }
+
+    .led-bulb.motion-on {
+      background: #ef4444;
+      box-shadow: 0 0 16px #ef4444;
+    }
+
+    .led-bulb.sound-on {
+      background: #f59e0b;
+      box-shadow: 0 0 16px #f59e0b;
+    }
+
+    /* مربع رسالة AI */
+    .ai-box {
+      background: linear-gradient(160deg, rgba(56, 189, 248, 0.08), rgba(129, 140, 248, 0.08));
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .ai-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .ai-badge {
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+    }
+
+    .ai-badge.core-tier {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+
+    .ai-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 1rem;
+      line-height: 1.55;
+      color: #f8fafc;
+    }
+
+    .ai-lines p {
+      background: rgba(8, 13, 24, 0.55);
+      padding: 8px 12px;
+      border-radius: 9px;
+      border-right: 3px solid var(--accent);
+    }
+
+    /* السيريال على جنب */
+    .serial-box {
+      background: #060a12;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 12px;
+      height: 360px;
+      overflow-y: auto;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #a7f3d0;
+      direction: ltr;
+      text-align: left;
+    }
+
+    .serial-line {
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.07);
+      word-break: break-word;
+    }
+
+    /* الجراف السفلي */
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      background: #070c17;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    canvas#classroomChart {
+      width: 100%;
+      height: 250px;
+      display: block;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 4px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <h1>رادار الفصل الذكي للحركة والصوت</h1>
+        <p>متابعة فورية للطلاب والضوضاء واستقرار الفصل عبر Raspberry Pi Pico 2W</p>
+      </div>
+
+      <div class="wifi-controls">
+        <input id="picoIpInput" type="text" placeholder="192.168.1.50" value="192.168.1.50" />
+        <button id="connectBtn" class="btn-connect" type="button">Connect</button>
+        <button id="disconnectBtn" class="btn-disconnect" type="button" disabled>Disconnect</button>
+        <div id="connStatus" class="conn-pill">
+          <span class="dot"></span>
+          <span id="connText">غير متصل</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- يظهر قبل الاتصال فقط -->
+    <div id="preConnectView" class="pre-connect-card">
+      <h2>بانتظار الاتصال بالراسبري عبر الواي فاي</h2>
+      <p>أدخل عنوان الـ IP الخاص بـ Raspberry Pi Pico 2W ثم اضغط <strong>Connect</strong> لعرض القراءات الحية والسيريال والجراف.</p>
+    </div>
+
+    <!-- يظهر بعد الضغط على Connect فقط -->
+    <main id="dashboard">
+      <div class="main-grid">
+        <!-- العمود الأيسر/الرئيسي: الحركة والصوت والليدات ورسالة AI -->
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+          <section class="card">
+            <div class="card-title">
+              <span>حالة الحساسات والليدات</span>
+              <span id="latencyBadge" style="font-size: 0.78rem; color: var(--muted);">استجابة فورية</span>
+            </div>
+
+            <div class="status-strip">
+              <div class="kpi">
+                <div class="label">وجود أشخاص / حركة</div>
+                <div id="motionSummary" class="val">جاري استلام البيانات...</div>
+              </div>
+              <div class="kpi">
+                <div class="label">حالة الصوت وشدته</div>
+                <div id="soundSummary" class="val">جاري استلام البيانات...</div>
+              </div>
+              <div class="kpi">
+                <div class="label">استقرار الفصل والتركيز</div>
+                <div id="focusSummary" class="val">جاري استلام البيانات...</div>
+              </div>
+            </div>
+
+            <div class="leds-box">
+              <div class="led-item">
+                <div>
+                  <div style="font-weight: 700; font-size: 0.92rem;">ليد الحركة (GP15)</div>
+                  <div id="motionLedText" style="font-size: 0.8rem; color: var(--muted);">جاري استلام البيانات...</div>
+                </div>
+                <div id="motionLedBulb" class="led-bulb"></div>
+              </div>
+
+              <div class="led-item">
+                <div>
+                  <div style="font-weight: 700; font-size: 0.92rem;">ليد الصوت (GP17)</div>
+                  <div id="soundLedText" style="font-size: 0.8rem; color: var(--muted);">جاري استلام البيانات...</div>
+                </div>
+                <div id="soundLedBulb" class="led-bulb"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card ai-box">
+            <div class="ai-header">
+              <div class="card-title" style="margin: 0;">توجيه AI للمدرس (مرتبط بالحركة والصوت)</div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span id="scenarioMeta" class="ai-badge">سيناريو --</span>
+                <span id="coreTierBadge" class="ai-badge core-tier" style="display: none;">سيناريو أساسي</span>
+              </div>
+            </div>
+            <div id="aiLines" class="ai-lines">
+              <p>جاري استلام البيانات...</p>
+              <p>جاري استلام البيانات...</p>
+              <p>جاري استلام البيانات...</p>
+            </div>
+          </section>
+        </div>
+
+        <!-- العمود الجانبي: السيريال المباشر -->
+        <aside class="card">
+          <div class="card-title">
+            <span>السيريال المباشر (Serial Monitor)</span>
+            <span style="font-size: 0.78rem; color: var(--muted);">بث فوري</span>
+          </div>
+          <div id="serialLog" class="serial-box">
+            <div class="serial-line">Waiting for data...</div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- الجراف السفلي: الدوشة واستقرار الفصل والتركيز -->
+      <section class="card">
+        <div class="card-title">
+          <span>مؤشر الدوشة واستقرار الفصل والتركيز</span>
+          <span id="chartStatusText" style="font-size: 0.82rem; color: var(--muted);">جاري استلام البيانات...</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="classroomChart" width="1200" height="250"></canvas>
+        </div>
+        <div class="legend">
+          <span><i class="swatch" style="background: #f59e0b;"></i> مستوى الدوشة (dB)</span>
+          <span><i class="swatch" style="background: #22c55e;"></i> استقرار الفصل والتركيز (%)</span>
+          <span><i class="swatch" style="background: #ef4444;"></i> تشتت الانتباه عند ارتفاع الصوت (%)</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // 40 سيناريو متدرج حسب شدة الصوت والحركة، مع إبراز السيناريوهات الـ 3 الأساسية:
+    // - السيناريو الأساسي 1: هادئ (< 70 dB)
+    // - السيناريو الأساسي 2: دوشة متوسطة (70 - 85 dB)
+    // - السيناريو الأساسي 3: دوشة عالية جداً (> 85 dB)
+    const SCENARIOS_40 = [
+      { id: 1, minDb: 0, maxDb: 44, core: false, tag: "هدوء عميق جداً",
+        lines: (p) => [
+          p ? "الفصل هادئ للغاية ويوجد شخص واحد أو حركة محدودة جداً داخل القاعة." : "الفصل خالٍ تماماً ولا توجد حركة أو ضوضاء ملحوظة حالياً.",
+          p ? "الصوت منخفض جداً ومناسب للترجمة الطبيعية دون أي تشويش." : "الوضع مثالي لمراجعة إطفاء الأنوار وفصل الأجهزة غير الضرورية.",
+          p ? "استمر في الشرح بهدوء فمعدل التركيز مرتفع جداً الآن." : "لا توجد دوشة تستدعي أي تدخل صوتي أو تنبيه في الوقت الحالي."
+        ]
+      },
+      { id: 2, minDb: 44, maxDb: 48, core: false, tag: "همس خفيف جداً",
+        lines: (p) => [
+          p ? "توجد حركة بسيطة داخل الفصل مع همس خفيف يكاد لا يُسمع." : "رُصدت حركة عابرة خفيفة جداً مع هدوء شبه كامل في المكان.",
+          "مستوى الصوت أقل من حد الضوضاء والترجمة تعمل بالوضع الطبيعي.",
+          p ? "الطلاب في حالة انتباه جيدة؛ واصل الشرح بسلاسة." : "تحقق من بقاء أجهزة الفصل في وضع الاستعداد أو الإطفاء."
+        ]
+      },
+      { id: 3, minDb: 48, maxDb: 52, core: false, tag: "سكون منضبط",
+        lines: (p) => [
+          p ? "حركة خفيفة للطلاب مع بقاء مستوى الصوت منخفضاً ومنضبطاً." : "لا يوجد حضور مستمر في الفصل والصوت منخفض جداً.",
+          "الإشارة الصوتية صافية جداً ولا تحتاج إلى أي رفع في قوة الترجمة.",
+          p ? "بيئة الفصل مستقرة وتساعد على استيعاب المعلومة بوضوح." : "الفرصة مناسبة لتأكيد إغلاق الإضاءة والتهوية عند مغادرة الفصل."
+        ]
+      },
+      { id: 4, minDb: 52, maxDb: 56, core: false, tag: "بداية تفاعل هادئ",
+        lines: (p) => [
+          p ? "يوجد نشاط حركي معتدل مع صوت هادئ ومقبول داخل الفصل." : "تظهر حركة طفيفة مؤقتة مع بقاء مستوى الصوت هادئاً.",
+          "الصوت يقع ضمن النطاق الآمن للترجمة العادية دون تداخل.",
+          p ? "التركيز جيد جداً ولا يوجد تشتت يذكر بين الطلاب." : "راقب استمرار خلو الفصل قبل إتمام إجراءات الإغلاق."
+        ]
+      },
+      { id: 5, minDb: 56, maxDb: 60, core: false, tag: "حوار صفّي خفيف",
+        lines: (p) => [
+          p ? "هناك حركة واضحة للطلاب مع أحاديث خفيفة متزنة." : "حركة متقطعة في محيط الحساس مع مستوى صوت هادئ.",
+          "الضوضاء منخفضة والترجمة تسير بشكل طبيعي ومستقر.",
+          p ? "الطلاب متفاعلون بهدوء؛ حافظ على هذا الإيقاع المتوازن." : "تأكد من عدم ترك أي شاشة أو جهاز يعمل دون حاجة."
+        ]
+      },
+      { id: 6, minDb: 60, maxDb: 64, core: false, tag: "نشاط منضبط",
+        lines: (p) => [
+          p ? "توجد حركة ملحوظة في الفصل وصوت أقرب للحديث العادي المنضبط." : "رُصدت حركة مع بقاء الصوت دون مستوى الإزعاج.",
+          "الصوت لا يزال أقل من 70 dB والترجمة تعمل طبيعياً.",
+          p ? "الانتباه لا يزال جيداً لكن يفضّل ضبط الهمسات الجانبية." : "استقرار الفصل جيد والصوت لا يمثل أي إزعاج."
+        ]
+      },
+      { id: 7, minDb: 64, maxDb: 67, core: false, tag: "اقتراب من حد 70 dB",
+        lines: (p) => [
+          p ? "حركة مستمرة داخل الفصل مع ارتفاع طفيف في صوت الحديث." : "حركة في المكان مع صوت يقترب تدريجياً من حد 70 dB.",
+          "الصوت ما زال ضمن النطاق الهادئ لكنه بدأ يقترب من العتبة.",
+          p ? "وجّه تنبيهاً خفيفاً للطلاب قبل أن تتحول الأحاديث إلى دوشة." : "تابع قراءة الحركة لتحديد ما إذا كان المكان مأهولاً أم فارغاً."
+        ]
+      },
+      { id: 8, minDb: 67, maxDb: 70, core: true, isCoreKey: "QUIET_CORE", tag: "الحد الأعلى للهدوء (< 70 dB)",
+        lines: (p) => [
+          p ? "يوجد أشخاص في الفصل والصوت عند الحد الأعلى للهدوء (أقل من 70 dB)." : "توجد حركة في نطاق الحساس والصوت يقف عند حافة 70 dB.",
+          "السيناريو الأساسي (أقل من 70 dB): الصوت هادئ ويُترجم طبيعياً والليد ثابت بلا تطفئة.",
+          p ? "الفصل في حالة تركيز مقبولة؛ امنع ارتفاع الصوت أكثر للحفاظ على الهدوء." : "تأكد من حالة الفصل والأجهزة فالصوت ما زال ضمن الحد الهادئ."
+        ]
+      },
+      { id: 9, minDb: 70, maxDb: 71.2, core: true, isCoreKey: "NOISY_CORE", tag: "بداية الدوشة (70 - 85 dB)",
+        lines: (p) => [
+          p ? "توجد حركة للطلاب وبدأ الصوت يتجاوز 70 dB ليدخل نطاق الدوشة (70 - 85 dB)." : "رُصدت حركة مع صوت دخل نطاق الدوشة المتوسطة (70 - 85 dB).",
+          "السيناريو الأساسي (70 - 85 dB): يُترجم الصوت بقوة أعلى والليد يطفطف حتى يقل الصوت.",
+          p ? "بدأ التركيز يقل بسبب الدوشة؛ اطلب من الطلاب خفض الصوت والانتباه." : "الصوت مرتفع نسبياً رغم رصد حركة؛ راجع وضع الفصل والأجهزة."
+        ]
+      },
+      { id: 10, minDb: 71.2, maxDb: 72.4, core: false, tag: "دوشة خفيفة متصاعدة",
+        lines: (p) => [
+          "حركة نشطة في الفصل مع صوت في نطاق 70 - 85 dB والليد يطفطف.",
+          "يتم رفع قوة الترجمة للتعامل مع الضوضاء المتوسطة لحين هدوء الصوت.",
+          "الانتباه بدأ يتأثر؛ التقط لحظة هدوء قصيرة لإعادة ضبط الصف."
+        ]
+      },
+      { id: 11, minDb: 72.4, maxDb: 73.6, core: false, tag: "أحاديث جانبية مسموعة",
+        lines: (p) => [
+          "حركة واضحة للطلاب مع أحاديث متداخلة ضمن 70 - 85 dB.",
+          "ليد الصوت يطفطف استجابة لارتفاع الضوضاء والترجمة تعمل بقوة أعلى.",
+          "مؤشر التركيز يتراجع؛ وجّه سؤالاً مباشراً للطلاب لإعادة جذب انتباههم."
+        ]
+      },
+      { id: 12, minDb: 73.6, maxDb: 74.8, core: false, tag: "ضوضاء صفّية متزايدة",
+        lines: (p) => [
+          "نشاط حركي مستمر مع دوشة متوسطة واضحة في نطاق 70 - 85 dB.",
+          "يستمر تطفف الليد وزيادة قوة الترجمة حتى ينخفض مستوى الصوت.",
+          "بعض الطلاب مشتتون؛ توقف ثوانٍ عن الشرح حتى يهدأ الصوت."
+        ]
+      },
+      { id: 13, minDb: 74.8, maxDb: 76.0, core: false, tag: "منتصف نطاق الدوشة",
+        lines: (p) => [
+          "حركة ملحوظة داخل الفصل مع دوشة متوسطة مستقرة قرب منتصف 70 - 85 dB.",
+          "الترجمة تعمل بقوة أعلى والليد يطفطف باستمرار لبيان وجود ضوضاء.",
+          "استقرار الفصل يتذبذب؛ ذكّر الطلاب بقواعد التحدث داخل الحصة."
+        ]
+      },
+      { id: 14, minDb: 76.0, maxDb: 77.2, core: false, tag: "تشتت ملحوظ",
+        lines: (p) => [
+          "حركة متكررة للطلاب مع ارتفاع واضح في الدوشة ضمن 70 - 85 dB.",
+          "ليد الصوت يطفطف والترجمة مرفوعة القوة للتغلب على الضوضاء.",
+          "التركيز ضعيف حالياً؛ اطلب إغلاق أي مصادر صوت أو انشغال جانبي."
+        ]
+      },
+      { id: 15, minDb: 77.2, maxDb: 78.4, core: false, tag: "ضوضاء حركة وكلام",
+        lines: (p) => [
+          "توجد حركة قوية في الفصل مصحوبة بدوشة متوسطة (70 - 85 dB).",
+          "يستمر الليد في التطفف وتظل الترجمة بقوة أعلى لحين تراجع الضوضاء.",
+          "الفصل أقل استقراراً؛ امنح الطلاب توجيهاً واضحاً وحازماً للهدوء."
+        ]
+      },
+      { id: 16, minDb: 78.4, maxDb: 79.6, core: false, tag: "دوشة متوسطة عالية",
+        lines: (p) => [
+          "حركة نشطة ودوشة تقترب من أعلى نطاق 70 - 85 dB.",
+          "الليد يطفطف مع استمرار الترجمة بقوة أعلى حتى يقل الصوت.",
+          "الطلاب مشتتون؛ أوقف الحديث الجانبي قبل أن يتصاعد أكثر."
+        ]
+      },
+      { id: 17, minDb: 79.6, maxDb: 80.8, core: false, tag: "فوضى صوتية متنامية",
+        lines: (p) => [
+          "حركة كثيرة داخل الفصل مع صوت مرتفع في نطاق 70 - 85 dB.",
+          "تطفف الليد نشط والترجمة تعمل بقوة أعلى لمواجهة الدوشة.",
+          "مستوى التركيز منخفض؛ أعد توجيه انتباه الصف إلى السبورة أو النشاط."
+        ]
+      },
+      { id: 18, minDb: 80.8, maxDb: 82.0, core: false, tag: "اضطراب انتباه الصف",
+        lines: (p) => [
+          "حركة واضحة مع ضوضاء مرتفعة ضمن 70 - 85 dB.",
+          "يظل الليد يطفطف والترجمة بقوة أعلى ما دام الصوت فوق 70 dB.",
+          "الطلاب مشتتون بوضوح؛ خذ وقفة قصيرة لفرض النظام والهدوء."
+        ]
+      },
+      { id: 19, minDb: 82.0, maxDb: 83.5, core: false, tag: "دوشة شديدة قرب 85 dB",
+        lines: (p) => [
+          "حركة كبيرة ودوشة قوية تقترب جداً من حد 85 dB.",
+          "ليد الصوت يطفطف بوضوح والترجمة تعمل بقوة أعلى لحين انخفاض الصوت.",
+          "التركيز متدهور؛ تدخل سريعاً لتهدئة الفصل قبل الوصول لحد الحذف."
+        ]
+      },
+      { id: 20, minDb: 83.5, maxDb: 85.0, core: false, tag: "ذروة نطاق الدوشة (85 dB)",
+        lines: (p) => [
+          "حركة مرتفعة جداً مع صوت عند أقصى حد لنطاق 70 - 85 dB.",
+          "الليد يطفطف والترجمة مرفوعة القوة، وأي زيادة ستؤدي لحذف الصوت.",
+          "الفصل في حالة تشتت مرتفعة؛ اطلب السكوت الفوري لاستعادة التركيز."
+        ]
+      }
+    ];
+
+    // نكمل الـ 40 سيناريو ليغطوا مختلف مستويات الشدة والحركة بوضوح
+    while (SCENARIOS_40.length < 40) {
+      const idx = SCENARIOS_40.length + 1;
+      const isCoreHigh = idx === 25;
+      const minDb = 85.0 + (idx - 21) * 0.75;
+      const maxDb = minDb + 0.75;
+      SCENARIOS_40.push({
+        id: idx,
+        minDb,
+        maxDb,
+        core: isCoreHigh,
+        isCoreKey: isCoreHigh ? "DISCARD_CORE" : null,
+        tag: isCoreHigh ? "دوشة عالية جداً (> 85 dB)" : `ضوضاء عالية جداً (${minDb.toFixed(1)} - ${maxDb.toFixed(1)} dB)`,
+        lines: (p) => [
+          isCoreHigh
+            ? "السيناريو الأساسي (أعلى من 85 dB): دوشة عالية جداً ورُصدت حركة داخل الفصل."
+            : `صوت مرتفع جداً (${minDb.toFixed(1)} dB) مع ${p ? "حركة نشطة للطلاب" : "استمرار الحركة في المكان"}.`,
+          isCoreHigh
+            ? "يتم حذف الصوت/تجاهله لارتفاع الضوضاء عن 85 dB والليد يطفطف/يستجيب حتى يقل الصوت."
+            : "الصوت أعلى من 85 dB لذلك يتم حذفه والليد مستمر في التطفف لحين هدوء المكان.",
+          "لا يوجد تركيز والطلاب مشتتون تماماً؛ أوقف الشرح فوراً وأعد انضباط الفصل."
+        ]
+      });
+    }
+
+    // ربط القراءات الحية (dB + حركة) بالسيناريو الأنسب من الـ 40 سيناريو
+    function pickScenario(db, hasPerson) {
+      if (db < 70) {
+        // يوزع على السيناريوهات 1..8 حسب شدة الهدوء
+        const clamped = Math.max(40, Math.min(69.9, db));
+        const idx = Math.min(7, Math.floor(((clamped - 40) / 30) * 8));
+        return SCENARIOS_40[idx];
+      } else if (db <= 85) {
+        // يوزع على السيناريوهات 9..20 حسب شدة الدوشة المتوسطة
+        const ratio = Math.max(0, Math.min(0.999, (db - 70) / 15));
+        const idx = 8 + Math.floor(ratio * 12);
+        return SCENARIOS_40[idx];
+      } else {
+        // يوزع على السيناريوهات 21..40 للدوشة العالية جداً (> 85 dB)
+        const ratio = Math.max(0, Math.min(0.999, (db - 85) / 15));
+        const idx = 20 + Math.floor(ratio * 20);
+        return SCENARIOS_40[idx];
+      }
+    }
+
+    // حالة الاتصال والواجهة
+    let pollTimer = null;
+    let isConnected = false;
+    let hasReceivedFirstData = false;
+    let inFlight = false;
+
+    const history = {
+      noiseDb: [],
+      stability: [],
+      distraction: []
+    };
+    const MAX_POINTS = 60;
+
+    const ipInput = document.getElementById("picoIpInput");
+    const connectBtn = document.getElementById("connectBtn");
+    const disconnectBtn = document.getElementById("disconnectBtn");
+    const connStatus = document.getElementById("connStatus");
+    const connText = document.getElementById("connText");
+    const preConnectView = document.getElementById("preConnectView");
+    const dashboard = document.getElementById("dashboard");
+    const serialLog = document.getElementById("serialLog");
+
+    function setConnectionBadge(mode, text) {
+      connStatus.className = "conn-pill " + mode;
+      connText.textContent = text;
+    }
+
+    function showWaitingForDataState() {
+      document.getElementById("motionSummary").textContent = "جاري استلام البيانات...";
+      document.getElementById("soundSummary").textContent = "جاري استلام البيانات...";
+      document.getElementById("focusSummary").textContent = "جاري استلام البيانات...";
+      document.getElementById("motionLedText").textContent = "جاري استلام البيانات...";
+      document.getElementById("soundLedText").textContent = "جاري استلام البيانات...";
+      document.getElementById("chartStatusText").textContent = "جاري استلام البيانات...";
+      document.getElementById("aiLines").innerHTML =
+        "<p>جاري استلام البيانات...</p><p>جاري استلام البيانات...</p><p>جاري استلام البيانات...</p>";
+    }
+
+    function appendSerialLine(line) {
+      if (!line) return;
+      const nowTime = new Date().toLocaleTimeString("en-GB", { hour12: false });
+      const div = document.createElement("div");
+      div.className = "serial-line";
+      div.textContent = `[${nowTime}] ${line}`;
+      serialLog.appendChild(div);
+      while (serialLog.children.length > 120) {
+        serialLog.removeChild(serialLog.firstChild);
+      }
+      serialLog.scrollTop = serialLog.scrollHeight;
+    }
+
+    function pushChartPoint(db) {
+      const clampedDb = Math.max(35, Math.min(100, Number(db) || 45));
+      // حساب استقرار الفصل والتشتت بناءً على مستوى الدوشة
+      let distraction = 0;
+      if (clampedDb >= 70 && clampedDb <= 85) {
+        distraction = Math.round(25 + ((clampedDb - 70) / 15) * 45);
+      } else if (clampedDb > 85) {
+        distraction = Math.round(75 + Math.min(25, ((clampedDb - 85) / 15) * 25));
+      } else {
+        distraction = Math.max(3, Math.round(((clampedDb - 35) / 35) * 18));
+      }
+      const stability = Math.max(0, Math.min(100, 100 - distraction));
+
+      history.noiseDb.push(clampedDb);
+      history.stability.push(stability);
+      history.distraction.push(distraction);
+
+      if (history.noiseDb.length > MAX_POINTS) {
+        history.noiseDb.shift();
+        history.stability.shift();
+        history.distraction.shift();
+      }
+
+      drawChart();
+      document.getElementById("chartStatusText").textContent =
+        `الصوت: ${clampedDb.toFixed(1)} dB | الاستقرار: ${stability}% | التشتت: ${distraction}%`;
+    }
+
+    function drawChart() {
+      const canvas = document.getElementById("classroomChart");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      const pad = { top: 18, right: 20, bottom: 26, left: 42 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // خطوط شبكة أفقية
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = pad.top + (plotH / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(w - pad.right, y);
+        ctx.stroke();
+
+        const labelVal = Math.round(100 - (100 / 4) * i);
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "11px sans-serif";
+        ctx.fillText(String(labelVal), 8, y + 4);
+      }
+
+      function plotSeries(arr, color, minVal, maxVal) {
+        if (arr.length < 2) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        arr.forEach((v, idx) => {
+          const x = pad.left + (idx / (MAX_POINTS - 1)) * plotW;
+          const norm = Math.max(0, Math.min(1, (v - minVal) / (maxVal - minVal)));
+          const y = pad.top + plotH - norm * plotH;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      plotSeries(history.noiseDb, "#f59e0b", 35, 100);
+      plotSeries(history.stability, "#22c55e", 0, 100);
+      plotSeries(history.distraction, "#ef4444", 0, 100);
+    }
+
+    function renderTelemetry(data) {
+      hasReceivedFirstData = true;
+      setConnectionBadge("connected", "متصل بالراسبري");
+
+      const hasPerson = Boolean(data.has_person);
+      const db = Number(data.est_db ?? 45);
+      const status = data.sound_status || "quiet";
+      const motionLed = Boolean(data.motion_led);
+      const soundLed = Boolean(data.sound_led);
+
+      document.getElementById("motionSummary").textContent = hasPerson
+        ? `يوجد شخص (${data.motion_state || "MOTION"})`
+        : "لا يوجد شخص حالياً";
+
+      document.getElementById("soundSummary").textContent =
+        `${status.toUpperCase()} — ${db.toFixed(1)} dB`;
+
+      const focusState = db > 85
+        ? "لا يوجد تركيز (مشتت)"
+        : db >= 70
+          ? "تركيز متراجع (دوشة)"
+          : "مستقر ومركز";
+      document.getElementById("focusSummary").textContent = focusState;
+
+      // حالة الليدات
+      const mBulb = document.getElementById("motionLedBulb");
+      const sBulb = document.getElementById("soundLedBulb");
+
+      mBulb.className = "led-bulb" + (motionLed ? " motion-on" : "");
+      document.getElementById("motionLedText").textContent = motionLed ? "منور (ON)" : "مطفي (OFF)";
+
+      sBulb.className = "led-bulb" + (soundLed ? " sound-on" : "");
+      document.getElementById("soundLedText").textContent = soundLed
+        ? `يطفطف/نشط (duty: ${data.sound_duty ?? 0})`
+        : "مطفي (OFF)";
+
+      // اختيار السيناريو وعرض الـ 3 جمل بدون ترقيم
+      const sc = pickScenario(db, hasPerson);
+      const lines = sc.lines(hasPerson);
+
+      document.getElementById("scenarioMeta").textContent =
+        `سيناريو ${sc.id}/40 • ${sc.tag} (${db.toFixed(1)} dB)`;
+
+      const coreBadge = document.getElementById("coreTierBadge");
+      if (sc.core) {
+        coreBadge.style.display = "inline-block";
+        coreBadge.textContent =
+          sc.isCoreKey === "QUIET_CORE"
+            ? "سيناريو أساسي: < 70 dB"
+            : sc.isCoreKey === "NOISY_CORE"
+              ? "سيناريو أساسي: 70 - 85 dB"
+              : "سيناريو أساسي: > 85 dB";
+      } else {
+        coreBadge.style.display = "none";
+      }
+
+      document.getElementById("aiLines").innerHTML = lines
+        .slice(0, 3)
+        .map((txt) => `<p>${txt}</p>`)
+        .join("");
+
+      if (data.serial_line) {
+        appendSerialLine(data.serial_line);
+      }
+
+      pushChartPoint(db);
+    }
+
+    async function pollOnce() {
+      if (!isConnected || inFlight) return;
+      const ip = ipInput.value.trim();
+      if (!ip) return;
+
+      inFlight = true;
+      const t0 = performance.now();
+      const ctrl = new AbortController();
+      const timeoutId = setTimeout(() => ctrl.abort(), 900);
+
+      try {
+        const res = await fetch(`http://${ip}/state?t=${Date.now()}`, {
+          cache: "no-store",
+          signal: ctrl.signal
+        });
+        clearTimeout(timeoutId);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const json = await res.json();
+        const rtt = Math.round(performance.now() - t0);
+        document.getElementById("latencyBadge").textContent = `زمن الاستجابة: ${rtt} ms`;
+        renderTelemetry(json);
+      } catch (err) {
+        clearTimeout(timeoutId);
+        if (isConnected) {
+          setConnectionBadge("waiting", hasReceivedFirstData ? "إعادة محاولة..." : "جاري استلام البيانات...");
+          if (!hasReceivedFirstData) {
+            showWaitingForDataState();
+          }
+        }
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    function connectToPico() {
+      const ip = ipInput.value.trim();
+      if (!ip) return;
+
+      isConnected = true;
+      hasReceivedFirstData = false;
+      history.noiseDb = [];
+      history.stability = [];
+      history.distraction = [];
+      serialLog.innerHTML = "";
+
+      connectBtn.disabled = true;
+      disconnectBtn.disabled = false;
+      ipInput.disabled = true;
+
+      preConnectView.style.display = "none";
+      dashboard.style.display = "flex";
+      setConnectionBadge("waiting", "جاري استلام البيانات...");
+      showWaitingForDataState();
+
+      pollOnce();
+      // معدل استعلام سريع جداً (120ms) لعدم وجود تأخير ملحوظ
+      pollTimer = setInterval(pollOnce, 120);
+    }
+
+    function disconnectFromPico() {
+      isConnected = false;
+      hasReceivedFirstData = false;
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+
+      connectBtn.disabled = false;
+      disconnectBtn.disabled = true;
+      ipInput.disabled = false;
+
+      dashboard.style.display = "none";
+      preConnectView.style.display = "block";
+      setConnectionBadge("", "غير متصل");
+    }
+
+    connectBtn.addEventListener("click", connectToPico);
+    disconnectBtn.addEventListener("click", disconnectFromPico);
+  </script>
+</body>
+</html>
