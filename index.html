@@ -595,8 +595,8 @@
             <div class="card-head">
               <span class="card-title">ai masg</span>
               <div class="badges-row">
-                <span id="scenarioTag" class="badge">Scenario --/40</span>
-                <span id="coreBadge" class="badge core" style="display: none;">Core Tier</span>
+                <span id="rangeTag" class="badge">Range --/40</span>
+                <span id="coreBadge" class="badge core" style="display: none;">Core Range</span>
               </div>
             </div>
             <div id="aiLines" class="ai-lines">
@@ -634,185 +634,227 @@
   </div>
 
   <script>
-    const SCENARIOS_40 = [
-      { id: 1, core: false, label: "Deep Quiet",
+    // 40 graded dB ranges grouped into clear bands with 3 Core Ranges:
+    // - Core Range 1: < 70 dB (Quiet -> normal translation, sound LED off)
+    // - Core Range 2: 70–85 dB (Noisy -> higher-power translation, sound LED flickers until noise drops)
+    // - Core Range 3: > 85 dB (Discarded -> audio discarded, sound LED active until noise drops)
+    const RANGES_40 = [
+      { id: 1, min: 35.0, max: 40.0, core: false, rangeStr: "35.0–40.0 dB",
         lines: (p) => [
-          p ? "The room is very quiet with minimal student movement detected." : "The classroom is empty with no motion or notable noise detected.",
-          p ? "Sound level is well below threshold and normal translation is active." : "Audio activity is minimal; good moment to check that lights and unused devices are off.",
-          p ? "Classroom focus is very high; continue with your lesson smoothly." : "No noise or distraction is present right now."
+          p ? "Room is in deep quiet with light motion detected." : "Classroom is empty with deep quiet and no active presence.",
+          p ? "Sound is well below 70 dB; normal translation is running." : "Noise is minimal; good moment to verify lights and unused devices are off.",
+          p ? "Focus is very high; keep teaching at a calm pace." : "No noise or distraction is occurring right now."
         ]
       },
-      { id: 2, core: false, label: "Faint Whisper",
+      { id: 2, min: 40.0, max: 44.0, core: false, rangeStr: "40.0–44.0 dB",
         lines: (p) => [
-          p ? "Light movement is present with faint whispering inside the room." : "Brief light motion detected while acoustic levels remain very low.",
-          "Noise remains below the threshold with standard translation operating normally.",
-          p ? "Students appear attentive; maintain your current pace." : "Verify room power status before leaving the area."
+          p ? "Very calm room with minimal student movement." : "No sustained presence with very low ambient sound.",
+          "Below 70 dB quiet range; normal translation is active.",
+          p ? "Students are settled and attentive." : "Check that classroom devices are off if vacant."
         ]
       },
-      { id: 3, core: false, label: "Calm Stillness",
+      { id: 3, min: 44.0, max: 48.0, core: false, rangeStr: "44.0–48.0 dB",
         lines: (p) => [
-          p ? "Gentle student movement detected with calm and controlled sound levels." : "No sustained presence detected and ambient sound is very low.",
-          "Signal is clean and requires no boost in translation strength.",
-          p ? "Stable classroom environment supporting clear comprehension." : "Ensure lighting and equipment remain switched off when vacant."
+          p ? "Light motion detected with faint quiet background sound." : "Brief light motion detected while sound stays very low.",
+          "Inside quiet (< 70 dB) range with standard translation.",
+          p ? "Classroom focus is strong; continue smoothly." : "Verify room power status when empty."
         ]
       },
-      { id: 4, core: false, label: "Gentle Activity",
+      { id: 4, min: 48.0, max: 52.0, core: false, rangeStr: "48.0–52.0 dB",
         lines: (p) => [
-          p ? "Moderate movement is occurring with calm acoustic levels." : "Occasional minor motion detected while noise stays quiet.",
-          "Sound stays inside the normal translation range without interference.",
-          p ? "Attention is steady with minimal distraction among students." : "Keep monitoring occupancy to confirm the room stays secure."
+          p ? "Gentle movement in class with soft controlled sound." : "Minor motion detected with calm acoustic level.",
+          "Quiet (< 70 dB) range active; normal translation without boost.",
+          p ? "Attention is steady with minimal distraction." : "Confirm lights and equipment are off if leaving."
         ]
       },
-      { id: 5, core: false, label: "Light Discussion",
+      { id: 5, min: 52.0, max: 56.0, core: false, rangeStr: "52.0–56.0 dB",
         lines: (p) => [
-          p ? "Clear student movement with soft, controlled classroom speech." : "Intermittent motion near the sensor with a quiet sound profile.",
-          "Background noise is low and normal translation remains steady.",
-          p ? "Students are engaged calmly; keep this balanced flow." : "Check that no appliances or screens are left running unnecessarily."
+          p ? "Moderate student motion with light classroom speech." : "Intermittent motion detected while sound stays quiet.",
+          "Under 70 dB; normal translation is operating cleanly.",
+          p ? "Students are following along calmly." : "Keep monitoring occupancy before closing up."
         ]
       },
-      { id: 6, core: false, label: "Controlled Presence",
+      { id: 6, min: 56.0, max: 60.0, core: false, rangeStr: "56.0–60.0 dB",
         lines: (p) => [
-          p ? "Noticeable movement inside the room with conversational volume." : "Motion detected while sound remains below disturbance levels.",
-          "Sound is still under 70 dB and translation is running normally.",
-          p ? "Focus is solid; keep side murmurs from escalating." : "Classroom stability is high with no acoustic disruption."
+          p ? "Clear movement inside the room with light talking." : "Motion present while sound remains in the quiet range.",
+          "Below 70 dB; standard translation is active and sound LED is off.",
+          p ? "Focus is good; keep soft chatter from building up." : "No acoustic disturbance detected in the room."
         ]
       },
-      { id: 7, core: false, label: "Approaching 70 dB",
+      { id: 7, min: 60.0, max: 65.0, core: false, rangeStr: "60.0–65.0 dB",
         lines: (p) => [
-          p ? "Steady movement in the room with a slight rise in speaking volume." : "Motion detected while sound gradually approaches the 70 dB mark.",
-          "Sound is still in the quiet band but nearing the noisy threshold.",
-          p ? "Give a gentle reminder before side chatter builds up." : "Use motion status to verify whether students are inside."
+          p ? "Noticeable student movement with conversational sound." : "Motion detected while sound stays below 70 dB.",
+          "Quiet range (< 70 dB); normal translation is active.",
+          p ? "Focus is acceptable; remind students to stay focused." : "Check room status while noise stays low."
         ]
       },
-      { id: 8, core: true, coreType: "QUIET", label: "Core Quiet (< 70 dB)",
+      { id: 8, min: 65.0, max: 70.0, core: true, coreType: "QUIET", rangeStr: "< 70.0 dB (65.0–69.9 dB)",
         lines: (p) => [
-          p ? "Core Scenario (< 70 dB): People are present and sound is quiet below 70 dB." : "Core Scenario (< 70 dB): Motion detected while sound sits near the upper quiet limit.",
-          "Sound is translated normally and the sound LED stays off without flickering.",
-          p ? "Focus is acceptable; keep noise below 70 dB to preserve calm." : "Check room and device status while sound remains in the quiet tier."
+          p ? "Core Quiet Range (< 70 dB): People present and sound is quiet below 70 dB." : "Core Quiet Range (< 70 dB): Motion detected while sound stays under 70 dB.",
+          "Normal translation is active and sound LED stays off.",
+          p ? "Focus is steady; keep noise below 70 dB to prevent distraction." : "Check classroom and device status while sound stays quiet."
         ]
       },
-      { id: 9, core: true, coreType: "NOISY", label: "Core Noisy (70–85 dB)",
+      { id: 9, min: 70.0, max: 71.25, core: true, coreType: "NOISY", rangeStr: "70.0–85.0 dB (70.0–71.2 dB)",
         lines: (p) => [
-          p ? "Core Scenario (70–85 dB): Student movement is active and noise entered 70–85 dB." : "Core Scenario (70–85 dB): Motion detected with noise inside the 70–85 dB band.",
-          "Sound is translated at higher power and the sound LED flickers until noise drops.",
-          p ? "Focus is dropping due to noise; ask students to lower voices and pay attention." : "Noise is elevated despite detected motion; review classroom and power state."
+          p ? "Core Noisy Range (70–85 dB): Student motion active and noise entered 70–85 dB." : "Core Noisy Range (70–85 dB): Motion detected with noise inside 70–85 dB.",
+          "Higher-power translation is active and sound LED flickers until noise drops.",
+          p ? "Focus is dropping due to noise; ask students to lower voices." : "Noise is elevated despite motion; review classroom and power state."
         ]
       },
-      { id: 10, core: false, label: "Rising Chatter",
+      { id: 10, min: 71.25, max: 72.5, core: false, rangeStr: "71.2–72.5 dB",
         lines: () => [
-          "Active movement in class with sound in the 70–85 dB noisy range and LED flickering.",
-          "Translation runs at higher power to handle moderate noise until volume decreases.",
-          "Attention is starting to slip; pause briefly to reset classroom focus."
+          "Active movement in class with sound inside the 70–85 dB noisy range.",
+          "Higher-power translation runs and sound LED flickers until sound drops.",
+          "Attention is starting to slip; ask students to quiet down."
         ]
       },
-      { id: 11, core: false, label: "Side Conversations",
+      { id: 11, min: 72.5, max: 73.75, core: false, rangeStr: "72.5–73.8 dB",
         lines: () => [
-          "Clear student movement with overlapping talk within 70–85 dB.",
-          "Sound LED flickers on noise peaks while higher-power translation stays active.",
-          "Focus is declining; ask a direct question to bring attention back."
+          "Clear student motion with overlapping talk within 70–85 dB.",
+          "Sound LED flickers and higher-power translation stays on until noise lowers.",
+          "Focus is declining; prompt students to refocus on the lesson."
         ]
       },
-      { id: 12, core: false, label: "Growing Classroom Noise",
+      { id: 12, min: 73.75, max: 75.0, core: false, rangeStr: "73.8–75.0 dB",
         lines: () => [
-          "Continuous movement accompanied by clear moderate noise (70–85 dB).",
-          "LED flickering and boosted translation continue until sound drops below 70 dB.",
-          "Some students are distracted; hold for a moment until the room quiets."
+          "Continuous movement with steady moderate noise in 70–85 dB.",
+          "LED flickers and boosted translation continues until noise drops below 70 dB.",
+          "Some students are distracted; pause briefly for quiet."
         ]
       },
-      { id: 13, core: false, label: "Mid Noisy Band",
+      { id: 13, min: 75.0, max: 76.25, core: false, rangeStr: "75.0–76.2 dB",
         lines: () => [
-          "Noticeable room activity with steady moderate noise near mid 70–85 dB.",
-          "Higher-power translation and LED flickering signal ongoing noise.",
-          "Stability is fluctuating; remind students of speaking guidelines in class."
+          "Noticeable room activity with moderate noise near mid 70–85 dB.",
+          "Higher-power translation and LED flickering remain active while noisy.",
+          "Stability is fluctuating; remind students to keep voices down."
         ]
       },
-      { id: 14, core: false, label: "Visible Distraction",
+      { id: 14, min: 76.25, max: 77.5, core: false, rangeStr: "76.2–77.5 dB",
         lines: () => [
-          "Frequent movement with a clear rise in noise inside 70–85 dB.",
-          "Sound LED flickers and translation remains boosted against the noise.",
-          "Focus is weak right now; ask students to stop off-task noise."
+          "Frequent motion with a clear rise in noise inside 70–85 dB.",
+          "Sound LED flickers and translation stays boosted until noise drops.",
+          "Focus is weak right now; address side chatter directly."
         ]
       },
-      { id: 15, core: false, label: "Motion & Chatter",
+      { id: 15, min: 77.5, max: 78.75, core: false, rangeStr: "77.5–78.8 dB",
         lines: () => [
-          "Strong movement in the room paired with moderate noise (70–85 dB).",
-          "LED continues flickering and translation stays boosted until noise subsides.",
-          "Classroom stability is lower; give a clear cue for quiet attention."
+          "Strong movement in class paired with noise in 70–85 dB.",
+          "LED continues flickering and boosted translation stays on until quiet returns.",
+          "Classroom stability is lower; call for calm attention."
         ]
       },
-      { id: 16, core: false, label: "Upper Noisy Band",
+      { id: 16, min: 78.75, max: 80.0, core: false, rangeStr: "78.8–80.0 dB",
         lines: () => [
-          "Active motion with noise climbing toward the top of 70–85 dB.",
-          "Sound LED flickers while boosted translation runs until volume drops.",
-          "Students are distracted; curb side talk before it escalates further."
+          "Active motion with noise climbing toward 80 dB inside 70–85 dB.",
+          "Sound LED flickers while boosted translation runs until noise drops.",
+          "Students are distracted; stop off-task talk before it rises further."
         ]
       },
-      { id: 17, core: false, label: "Escalating Commotion",
+      { id: 17, min: 80.0, max: 81.25, core: false, rangeStr: "80.0–81.2 dB",
         lines: () => [
-          "High movement inside the classroom with loud noise in 70–85 dB.",
-          "LED flickering is active and higher-power translation compensates for noise.",
-          "Concentration is low; redirect student attention back to the lesson."
+          "High movement in the room with loud noise in 70–85 dB.",
+          "LED flickering is active and higher-power translation compensates.",
+          "Concentration is low; redirect students back to the board or task."
         ]
       },
-      { id: 18, core: false, label: "Attention Disruption",
+      { id: 18, min: 81.25, max: 82.5, core: false, rangeStr: "81.2–82.5 dB",
         lines: () => [
           "Clear motion with elevated noise inside the 70–85 dB range.",
-          "LED keeps flickering and boosted translation stays active above 70 dB.",
-          "Students are visibly distracted; pause briefly to restore order."
+          "LED keeps flickering and boosted translation runs while above 70 dB.",
+          "Students are visibly distracted; pause to restore order."
         ]
       },
-      { id: 19, core: false, label: "Near 85 dB Limit",
+      { id: 19, min: 82.5, max: 83.75, core: false, rangeStr: "82.5–83.8 dB",
         lines: () => [
-          "Heavy movement with strong noise approaching the 85 dB cutoff.",
+          "Heavy movement with strong noise nearing 85 dB.",
           "Sound LED flickers strongly and boosted translation runs until noise drops.",
-          "Focus is degraded; calm the room quickly before crossing into discard."
+          "Focus is degraded; calm the class before crossing 85 dB."
         ]
       },
-      { id: 20, core: false, label: "Peak Noisy Band (85 dB)",
+      { id: 20, min: 83.75, max: 85.0, core: false, rangeStr: "83.8–85.0 dB",
         lines: () => [
-          "Very high movement with sound at the upper limit of 70–85 dB.",
-          "LED flickers and boosted translation is active; any further rise triggers discard.",
-          "Distraction is high; call for immediate quiet to recover focus."
+          "Very high movement with sound at the top of 70–85 dB.",
+          "LED flickers and boosted translation is active; higher noise triggers discard.",
+          "Distraction is high; ask for immediate quiet to recover focus."
         ]
       }
     ];
 
-    while (SCENARIOS_40.length < 40) {
-      const idx = SCENARIOS_40.length + 1;
+    while (RANGES_40.length < 40) {
+      const idx = RANGES_40.length + 1;
       const isCoreHigh = idx === 25;
-      const minDb = 85.0 + (idx - 21) * 0.75;
-      const maxDb = minDb + 0.75;
-      SCENARIOS_40.push({
+      const rMin = 85.0 + (idx - 21) * 0.75;
+      const rMax = rMin + 0.75;
+      const rLabel = isCoreHigh
+        ? `> 85.0 dB (${rMin.toFixed(1)}–${rMax.toFixed(1)} dB)`
+        : `${rMin.toFixed(1)}–${rMax.toFixed(1)} dB`;
+
+      RANGES_40.push({
         id: idx,
+        min: rMin,
+        max: rMax,
         core: isCoreHigh,
         coreType: isCoreHigh ? "DISCARD" : null,
-        label: isCoreHigh ? "Core Discarded (> 85 dB)" : `High Noise (${minDb.toFixed(1)}–${maxDb.toFixed(1)} dB)`,
+        rangeStr: rLabel,
         lines: (p) => [
           isCoreHigh
-            ? "Core Scenario (> 85 dB): Very high noise detected above 85 dB with room motion."
-            : `Very high noise (${minDb.toFixed(1)} dB) detected with ${p ? "active student motion" : "motion in the room"}.`,
+            ? "Core Discarded Range (> 85 dB): Very high noise above 85 dB with motion detected."
+            : `High noise range (${rMin.toFixed(1)}–${rMax.toFixed(1)} dB) with ${p ? "active student motion" : "motion in class"}.`,
           isCoreHigh
-            ? "Audio is discarded due to high noise above 85 dB and the LED stays active until noise drops."
-            : "Noise exceeds 85 dB so audio is discarded and the LED remains active until quiet returns.",
+            ? "Audio is discarded above 85 dB and sound LED stays active until noise drops."
+            : "Above 85 dB so audio is discarded and sound LED remains active until noise falls.",
           "No focus is possible and students are distracted; pause instruction and restore discipline."
         ]
       });
     }
 
-    function selectScenario(db) {
+    function findRangeByDb(db) {
       if (db < 70) {
-        const clamped = Math.max(40, Math.min(69.9, db));
-        const idx = Math.min(7, Math.floor(((clamped - 40) / 30) * 8));
-        return SCENARIOS_40[idx];
+        for (let i = 0; i <= 7; i++) {
+          if (db < RANGES_40[i].max || i === 7) return RANGES_40[i];
+        }
       } else if (db <= 85) {
-        const ratio = Math.max(0, Math.min(0.999, (db - 70) / 15));
-        const idx = 8 + Math.floor(ratio * 12);
-        return SCENARIOS_40[idx];
+        for (let i = 8; i <= 19; i++) {
+          if (db < RANGES_40[i].max) return RANGES_40[i];
+        }
+        return RANGES_40[19];
       } else {
-        const ratio = Math.max(0, Math.min(0.999, (db - 85) / 15));
-        const idx = 20 + Math.floor(ratio * 20);
-        return SCENARIOS_40[idx];
+        for (let i = 20; i < RANGES_40.length; i++) {
+          if (db <= RANGES_40[i].max) return RANGES_40[i];
+        }
+        return RANGES_40[39];
       }
+      return RANGES_40[0];
+    }
+
+    // Range stabilization so ai masg updates per range rather than every sample
+    let activeRange = null;
+    let candidateRangeId = null;
+    let candidateSince = 0;
+    const RANGE_SWITCH_HOLD_MS = 650;
+
+    function resolveStableRange(db, nowMs) {
+      const target = findRangeByDb(db);
+      if (!activeRange) {
+        activeRange = target;
+        candidateRangeId = null;
+        return activeRange;
+      }
+      if (target.id === activeRange.id) {
+        candidateRangeId = null;
+        return activeRange;
+      }
+      if (candidateRangeId !== target.id) {
+        candidateRangeId = target.id;
+        candidateSince = nowMs;
+        return activeRange;
+      }
+      if (nowMs - candidateSince >= RANGE_SWITCH_HOLD_MS) {
+        activeRange = target;
+        candidateRangeId = null;
+      }
+      return activeRange;
     }
 
     // Smooth continuous loop state
@@ -940,7 +982,7 @@
         `dB:${safeDb.toFixed(1)} | Stab:${stability}% | Dist:${distraction}%`;
     }
 
-    function updateUI(payload) {
+    function updateUI(payload, nowMs) {
       firstPacketReceived = true;
       setPillState("connected", "Connected");
 
@@ -977,18 +1019,19 @@
         ? `ACTIVE (${payload.sound_duty ?? 0})`
         : "OFF";
 
-      const sc = selectScenario(db);
-      const lines = sc.lines(hasPerson).slice(0, 3);
+      // Range-based message update for ai masg
+      const rng = resolveStableRange(db, nowMs);
+      const lines = rng.lines(hasPerson).slice(0, 3);
 
-      document.getElementById("scenarioTag").textContent =
-        `#${sc.id}/40 • ${db.toFixed(1)} dB`;
+      document.getElementById("rangeTag").textContent =
+        `Range ${rng.id}/40 • ${rng.rangeStr}`;
 
       const coreBadge = document.getElementById("coreBadge");
-      if (sc.core) {
+      if (rng.core) {
         coreBadge.style.display = "inline-block";
-        if (sc.coreType === "QUIET") coreBadge.textContent = "Core: < 70 dB";
-        else if (sc.coreType === "NOISY") coreBadge.textContent = "Core: 70–85 dB";
-        else coreBadge.textContent = "Core: > 85 dB";
+        if (rng.coreType === "QUIET") coreBadge.textContent = "Core Range: < 70 dB";
+        else if (rng.coreType === "NOISY") coreBadge.textContent = "Core Range: 70–85 dB";
+        else coreBadge.textContent = "Core Range: > 85 dB";
       } else {
         coreBadge.style.display = "none";
       }
@@ -1021,7 +1064,7 @@
         const rtt = Math.round(performance.now() - start);
         document.getElementById("rttTag").textContent = `RTT: ${rtt} ms`;
         if (connected) {
-          updateUI(data);
+          updateUI(data, performance.now());
         }
       } catch (_err) {
         clearTimeout(timer);
@@ -1054,6 +1097,8 @@
       firstPacketReceived = false;
       requestInFlight = false;
       lastPollAt = 0;
+      activeRange = null;
+      candidateRangeId = null;
       series.db = [];
       series.stability = [];
       series.distraction = [];
@@ -1075,6 +1120,8 @@
       connected = false;
       firstPacketReceived = false;
       requestInFlight = false;
+      activeRange = null;
+      candidateRangeId = null;
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = null;
