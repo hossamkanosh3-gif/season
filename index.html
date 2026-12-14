@@ -97,7 +97,7 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 10px;
-      flex-shrink: 0;
+      flex: 0 0 auto;
     }
 
     .ip-input {
@@ -109,9 +109,8 @@
       font-size: 0.9rem;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       width: 190px;
-      flex-shrink: 0;
+      flex: 0 0 190px;
       outline: none;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
     .ip-input:focus {
@@ -119,33 +118,39 @@
       box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
     }
 
+    /* Strictly locked button geometry so it never jitters or flickers */
     .btn {
-      border: none;
       border-radius: 10px;
-      padding: 10px 16px;
-      min-width: 106px;
+      padding: 10px 14px;
+      width: 118px;
+      min-width: 118px;
+      height: 40px;
       font-size: 0.88rem;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
-      flex-shrink: 0;
-      transition: opacity 0.15s ease, background 0.15s ease;
+      flex: 0 0 118px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: none;
     }
 
     .btn:disabled {
-      opacity: 0.42;
+      opacity: 0.38;
       cursor: not-allowed;
     }
 
     .btn-connect {
+      border: 1px solid rgba(56, 189, 248, 0.45);
       background: linear-gradient(135deg, #0284c7, #2563eb);
       color: #ffffff;
     }
 
     .btn-disconnect {
-      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      background: rgba(239, 68, 68, 0.16);
       color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.35);
     }
 
     .status-pill {
@@ -153,16 +158,19 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      min-width: 152px;
-      padding: 8px 14px;
+      width: 164px;
+      min-width: 164px;
+      height: 36px;
+      padding: 0 14px;
       border-radius: 999px;
       font-size: 0.82rem;
       font-weight: 600;
       white-space: nowrap;
-      flex-shrink: 0;
+      flex: 0 0 164px;
       background: rgba(148, 163, 184, 0.1);
       border: 1px solid var(--border);
       color: var(--muted);
+      transition: none;
     }
 
     .status-pill .led-dot {
@@ -634,10 +642,6 @@
   </div>
 
   <script>
-    // 40 graded dB ranges grouped into clear bands with 3 Core Ranges:
-    // - Core Range 1: < 70 dB (Quiet -> normal translation, sound LED off)
-    // - Core Range 2: 70–85 dB (Noisy -> higher-power translation, sound LED flickers until noise drops)
-    // - Core Range 3: > 85 dB (Discarded -> audio discarded, sound LED active until noise drops)
     const RANGES_40 = [
       { id: 1, min: 35.0, max: 40.0, core: false, rangeStr: "35.0–40.0 dB",
         lines: (p) => [
@@ -828,7 +832,6 @@
       return RANGES_40[0];
     }
 
-    // Range stabilization so ai masg updates per range rather than every sample
     let activeRange = null;
     let candidateRangeId = null;
     let candidateSince = 0;
@@ -857,7 +860,7 @@
       return activeRange;
     }
 
-    // Smooth continuous loop state
+    // Connection state is independent of telemetry data/packets
     let rafId = null;
     let connected = false;
     let firstPacketReceived = false;
@@ -880,6 +883,13 @@
     const standbyView = document.getElementById("standbyView");
     const dashboard = document.getElementById("dashboard");
     const serialStream = document.getElementById("serialStream");
+
+    // Strictly driven by `connected` state only — never by data or packet errors
+    function syncConnectionControls() {
+      connectBtn.disabled = connected;
+      disconnectBtn.disabled = !connected;
+      ipInput.disabled = connected;
+    }
 
     function setPillState(stateClass, label) {
       connPill.className = "status-pill " + (stateClass || "");
@@ -983,6 +993,7 @@
     }
 
     function updateUI(payload, nowMs) {
+      if (!connected) return;
       firstPacketReceived = true;
       setPillState("connected", "Connected");
 
@@ -1019,7 +1030,6 @@
         ? `ACTIVE (${payload.sound_duty ?? 0})`
         : "OFF";
 
-      // Range-based message update for ai masg
       const rng = resolveStableRange(db, nowMs);
       const lines = rng.lines(hasPerson).slice(0, 3);
 
@@ -1104,9 +1114,7 @@
       series.distraction = [];
       serialStream.innerHTML = "";
 
-      connectBtn.disabled = true;
-      disconnectBtn.disabled = false;
-      ipInput.disabled = true;
+      syncConnectionControls();
 
       standbyView.style.display = "none";
       dashboard.style.display = "flex";
@@ -1127,15 +1135,14 @@
         rafId = null;
       }
 
-      connectBtn.disabled = false;
-      disconnectBtn.disabled = true;
-      ipInput.disabled = false;
+      syncConnectionControls();
 
       dashboard.style.display = "none";
       standbyView.style.display = "block";
       setPillState("", "Disconnected");
     }
 
+    syncConnectionControls();
     connectBtn.addEventListener("click", handleConnect);
     disconnectBtn.addEventListener("click", handleDisconnect);
   </script>
